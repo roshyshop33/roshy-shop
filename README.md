@@ -126,7 +126,7 @@ You'll need two keys later, from **Developers → API keys**: the test key (`sk_
 
 **A new order comes in:** you and your agent get emails automatically. The full details are always in Stripe under **Payments**; the Stripe phone app works too.
 
-**Sending tracking to the customer:** you or your agent open **roshyshop.com/admin/ship**, enter the password, the order number, the carrier and the tracking number. The customer is emailed a tracking link and you get a copy. The tracking number is also saved on the payment in Stripe.
+**Sending tracking to the customer:** use the button in the order email. For Irish orders, your email has **Mark as posted** (standard post: tap, then confirm) or **Add registered post tracking** (type the An Post tracking number). For other countries, your agent's email has **Add tracking number** (paste it and send). The customer is emailed automatically and you get a copy. The tracking number is also saved on the payment in Stripe. Each button only works for its own order; changing `ADMIN_PASSWORD` cancels all old buttons. Without a button, open **roshyshop.com/admin/ship** and use the password.
 
 **Refunds:** in Stripe, open the payment and click **Refund**.
 

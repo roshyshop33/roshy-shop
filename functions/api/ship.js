@@ -2,7 +2,7 @@
 // Used by the password-protected page at /admin/ship (for you or your agent).
 import { stripe, json, timingSafeEqual } from "../../lib/stripe.js";
 import { sendEmail, splitEmails } from "../../lib/email.js";
-import { shippedEmail, trackingUrl } from "../../lib/orders.js";
+import { shippedEmail, trackingUrl, shipKeyValid } from "../../lib/orders.js";
 
 const CARRIERS = ["YunExpress", "4PX", "Yanwen", "Cainiao", "China Post", "EMS", "DHL", "An Post Registered", "An Post Standard (no tracking)", "Other"];
 const UNTRACKED = "An Post Standard (no tracking)";
@@ -11,12 +11,15 @@ export async function onRequestPost({ request, env }) {
   let d;
   try { d = await request.json(); } catch { return json({ error: "Invalid request." }, 400); }
 
-  const adminPassword = String(env.ADMIN_PASSWORD || "").trim();
-  if (!adminPassword || !timingSafeEqual(String(d.password || "").trim(), adminPassword)) {
-    await new Promise((r) => setTimeout(r, 800));
-    return json({ error: "Wrong password. 密码错误。" }, 401);
-  }
   const ref = String(d.ref || "").trim().toUpperCase();
+  // Either the admin password, or the one-order key from an order email's button.
+  const adminPassword = String(env.ADMIN_PASSWORD || "").trim();
+  const byPassword = adminPassword && timingSafeEqual(String(d.password || "").trim(), adminPassword);
+  const byKey = !byPassword && d.key && (await shipKeyValid(env, ref, d.key));
+  if (!byPassword && !byKey) {
+    await new Promise((r) => setTimeout(r, 800));
+    return json({ error: d.key ? "This link isn't valid any more. Use roshyshop.com/admin/ship with the password. 链接已失效。" : "Wrong password. 密码错误。" }, 401);
+  }
   const number = String(d.number || "").trim().replace(/\s+/g, "");
   const carrier = CARRIERS.includes(d.carrier) ? d.carrier : "Other";
   if (!/^RS-\d{6}-[A-Z0-9]{4}$/.test(ref)) return json({ error: "Order number looks wrong (example: RS-261029-K7QM). 订单号格式错误。" }, 400);

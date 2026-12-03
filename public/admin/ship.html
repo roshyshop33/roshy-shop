@@ -14,9 +14,12 @@
   <h1 style="font-size:2rem;margin-top:24px">Mark order shipped<br><span style="font-size:1.4rem;color:var(--muted)">标记订单已发货</span></h1>
   <p style="color:var(--muted)">The customer gets an email with the tracking link. 客户将收到包含物流链接的邮件。</p>
   <form class="form" id="ship-form" style="margin:24px 0 0">
-    <label>Password 密码<input type="password" name="password" required autocomplete="current-password"></label>
-    <label>Order number 订单号<input type="text" name="ref" required placeholder="RS-261029-K7QM" autocapitalize="characters" spellcheck="false"></label>
-    <label>Carrier 物流公司
+    <label id="password-field">Password 密码<input type="password" name="password" required autocomplete="current-password"></label>
+    <label id="ref-field">Order number 订单号<input type="text" name="ref" required placeholder="RS-261029-K7QM" autocapitalize="characters" spellcheck="false"></label>
+    <p id="ref-shown" hidden style="font-size:1.4rem;margin:0">Order 订单 <strong style="font-family:Menlo,Consolas,monospace"></strong></p>
+    <p id="posted-note" hidden style="background:var(--blush);border-radius:12px;padding:14px 16px;margin:0">Posted by An Post standard post (no tracking). The customer will get an email saying their order is on its way and usually arrives in 1–2 working days.</p>
+    <input type="hidden" name="key">
+    <label id="carrier-field">Carrier 物流公司
       <select name="carrier">
         <option>YunExpress</option><option>4PX</option><option>Yanwen</option><option>Cainiao</option>
         <option>China Post</option><option>EMS</option><option>DHL</option>
@@ -31,6 +34,7 @@
 </main>
 <script>
 const form = document.getElementById("ship-form");
+const show = (id, on) => (document.getElementById(id).style.display = on ? "" : "none");
 // Standard post has no tracking number, so the field is hidden for it.
 const syncNumber = () => {
   const untracked = form.carrier.value === "An Post Standard (no tracking)";
@@ -38,6 +42,30 @@ const syncNumber = () => {
   form.number.required = !untracked;
 };
 form.carrier.addEventListener("change", syncNumber);
+
+// Opened from the button in an order email: no password, order filled in.
+const q = new URLSearchParams(location.search);
+const linkRef = (q.get("order") || "").toUpperCase();
+const fromLink = /^RS-\d{6}-[A-Z0-9]{4}$/.test(linkRef) && /^[0-9a-f]{32}$/.test(q.get("key") || "");
+if (fromLink) {
+  form.ref.value = linkRef;
+  form.key.value = q.get("key");
+  form.password.required = false;
+  show("password-field", false); show("ref-field", false);
+  document.getElementById("ref-shown").hidden = false;
+  document.querySelector("#ref-shown strong").textContent = linkRef;
+  const mode = q.get("mode");
+  if (mode === "standard") {
+    form.carrier.value = "An Post Standard (no tracking)";
+    show("carrier-field", false);
+    document.getElementById("posted-note").hidden = false;
+    form.querySelector("button").textContent = "Confirm: mark as posted";
+  } else if (mode === "registered") {
+    form.carrier.value = "An Post Registered";
+  }
+  syncNumber();
+  if (form.number.required) form.number.focus();
+}
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const status = form.querySelector(".form-status");
@@ -45,15 +73,18 @@ form.addEventListener("submit", async (e) => {
   const d = Object.fromEntries(new FormData(form).entries());
   d.resend = !!d.resend;
   btn.disabled = true; status.className = "form-status"; status.textContent = "Sending… 发送中…";
+  delete d.key; if (form.key.value) d.key = form.key.value;
   try {
     const res = await fetch("/api/ship", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) });
     const out = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(out.error || "Error");
     status.className = "form-status ok"; status.textContent = out.message;
-    form.ref.value = ""; form.number.value = ""; form.resend.checked = false;
+    if (fromLink) { form.querySelector("button").disabled = true; form.querySelector("button").textContent = "Done ✓ 已完成"; return; }
+    form.ref.value = ""; form.number.value = ""; form.resend.checked = false; btn.disabled = false;
   } catch (err) {
     status.className = "form-status err"; status.textContent = err.message;
-  } finally { btn.disabled = false; }
+    btn.disabled = false;
+  }
 });
 </script>
 </body>
