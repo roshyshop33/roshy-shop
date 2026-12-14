@@ -29,24 +29,42 @@ export async function onRequestPost({ request, env }) {
   try {
     const found = await stripe(env, "GET", "/v1/payment_intents/search", { query: `metadata['order_ref']:'${ref}'` });
     const pi = found.data?.[0];
-    if (!pi) return json({ error: "Order not found (new orders can take a minute to appear). 未找到订单。" }, 404);
-    if (pi.status !== "succeeded") return json({ error: "This order isn't paid. 此订单未付款。" }, 409);
-    if (pi.metadata?.tracking_number && !d.resend) {
-      return json({ error: `Already marked shipped (${pi.metadata.carrier || "tracking"} ${pi.metadata.tracking_number}). Tick “send again” to resend. 已发货。`, already: true }, 409);
+    // Orders paid outside the website (see /api/manual-order) are saved as a Stripe customer.
+    let manual = null;
+    if (!pi) {
+      const c = await stripe(env, "GET", "/v1/customers/search", { query: `metadata['order_ref']:'${ref}'` });
+      manual = c.data?.[0] || null;
+      if (!manual) return json({ error: "Order not found (new orders can take a minute to appear). 未找到订单。" }, 404);
+    } else if (pi.status !== "succeeded") return json({ error: "This order isn't paid. 此订单未付款。" }, 409);
+    const meta = (pi || manual).metadata || {};
+    if (meta.tracking_number && !d.resend) {
+      return json({ error: `Already marked shipped (${meta.carrier || "tracking"} ${meta.tracking_number}). Tick “send again” to resend. 已发货。`, already: true }, 409);
     }
 
-    const sessions = await stripe(env, "GET", "/v1/checkout/sessions", { payment_intent: pi.id, limit: 1 });
-    const s = sessions.data?.[0];
-    const email = s?.customer_details?.email;
-    if (!email) return json({ error: "No customer email on this order." }, 404);
+    let email, name;
+    if (pi) {
+      const sessions = await stripe(env, "GET", "/v1/checkout/sessions", { payment_intent: pi.id, limit: 1 });
+      const s = sessions.data?.[0];
+      email = s?.customer_details?.email;
+      name = s?.customer_details?.name;
+      if (!email) return json({ error: "No customer email on this order." }, 404);
+    } else {
+      email = manual.email;
+      name = manual.name;
+    }
 
     const url = untracked ? "" : trackingUrl(carrier, number);
-    const m = shippedEmail({ ref, name: s.customer_details?.name, carrier, number: untracked ? "" : number, url });
-    await sendEmail(env, { to: [email], bcc: splitEmails(env.OWNER_EMAIL), replyTo: splitEmails(env.OWNER_EMAIL)[0], ...m });
+    if (email) {
+      const m = shippedEmail({ ref, name, carrier, number: untracked ? "" : number, url });
+      await sendEmail(env, { to: [email], bcc: splitEmails(env.OWNER_EMAIL), replyTo: splitEmails(env.OWNER_EMAIL)[0], ...m });
+    }
 
-    await stripe(env, "POST", `/v1/payment_intents/${pi.id}`, {
+    await stripe(env, "POST", pi ? `/v1/payment_intents/${pi.id}` : `/v1/customers/${manual.id}`, {
       metadata: { tracking_number: untracked ? "untracked" : number, carrier, shipped_at: new Date().toISOString().slice(0, 16) },
     });
+    if (!email) {
+      return json({ ok: true, message: `Saved. This order has no customer email, so please send her the tracking yourself${url ? `: ${url}` : "."} 已保存，此订单没有客户邮箱，请自行告知客户。` });
+    }
     const what = untracked ? "to say the order has been posted" : "the tracking link";
     return json({ ok: true, message: `Done — ${email.replace(/^(.{2}).*@/, "$1***@")} has been emailed ${what}. 已通知客户。` });
   } catch (e) {

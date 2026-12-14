@@ -128,6 +128,8 @@ You'll need two keys later, from **Developers → API keys**: the test key (`sk_
 
 **Sending tracking to the customer:** use the button in the order email. For Irish orders, your email has **Mark as posted** (standard post: tap, then confirm) or **Add registered post tracking** (type the An Post tracking number). For other countries, your agent's email has **Add tracking number** (paste it and send). The customer is emailed automatically and you get a copy. The tracking number is also saved on the payment in Stripe. Each button only works for its own order; changing `ADMIN_PASSWORD` cancels all old buttons. Without a button, open **roshyshop.com/admin/ship** and use the password.
 
+**Orders paid outside the website** (e.g. PayPal on Instagram): open **roshyshop.com/admin/order**, enter the password and the customer's details, and click **Add order**. Your agent gets the usual order email with the tracking button (or, for Ireland, you get a **Mark as posted** button), and the customer gets the tracking email when it ships, if you entered their email. The order is saved in Stripe under **Customers**, with the order number in its description.
+
 **Refunds:** in Stripe, open the payment and click **Refund**.
 
 **Changing the price, the "was" price, or marking the product sold out:** in GitHub, open `public/assets/js/store-config.js`, click the ✏️ pencil, edit and **Commit changes**. The site updates in about a minute. To show the product as sold out, set `available: false`.

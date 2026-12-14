@@ -194,7 +194,7 @@ details.acc .acc-body { padding: 0 0 18px; color: var(--ink-soft); }
 .form .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 @media (max-width: 560px) { .form .row { grid-template-columns: 1fr; } }
 label { font-size: .85rem; letter-spacing: .04em; color: var(--ink-soft); display: grid; gap: 6px; }
-input[type="text"], input[type="email"], input[type="tel"], textarea, select {
+input[type="text"], input[type="email"], input[type="tel"], input[type="password"], textarea, select {
   width: 100%; padding: 13px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font: inherit; color: var(--ink);
 }
 textarea { min-height: 150px; resize: vertical; }

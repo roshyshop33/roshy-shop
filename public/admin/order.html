@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Add manual order | Roshy</title>
+<link rel="icon" href="/images/favicon.png" type="image/png">
+<link rel="stylesheet" href="/assets/css/style.css?v=20261126b">
+</head>
+<body>
+<main class="container" style="max-width:560px;padding-top:48px;padding-bottom:80px">
+  <a class="logo" href="/"><img src="/images/logo.png" alt="Roshy" width="360" height="208"></a>
+  <h1 style="font-size:2rem;margin-top:24px">Add manual order</h1>
+  <p style="color:var(--muted)">For orders paid outside the website, e.g. by PayPal on Instagram. Your agent gets the usual order email with the tracking button, and the customer gets the tracking email when it ships.</p>
+  <form class="form" id="order-form" style="margin:24px 0 0">
+    <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
+    <div class="row">
+      <label>Quantity
+        <select name="qty"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select>
+      </label>
+      <label>Paid by
+        <select name="paidVia"><option>PayPal</option><option>Revolut</option><option>Bank transfer</option><option>Cash</option><option>Other</option></select>
+      </label>
+    </div>
+    <label>Amount paid (€, optional)<input type="text" name="amount" inputmode="decimal" placeholder="26.50"></label>
+    <label>Customer's full name<input type="text" name="name" required autocomplete="off"></label>
+    <div class="row">
+      <label>Phone<input type="tel" name="phone" autocomplete="off" placeholder="+47 …"></label>
+      <label>Email (for the tracking email)<input type="email" name="email" autocomplete="off"></label>
+    </div>
+    <label>Country<select name="country" required id="country"></select></label>
+    <label>Address line 1<input type="text" name="line1" required autocomplete="off"></label>
+    <label>Address line 2 (optional)<input type="text" name="line2" autocomplete="off"></label>
+    <div class="row">
+      <label>Town / city<input type="text" name="city" required autocomplete="off"></label>
+      <label>Postcode / Eircode<input type="text" name="postal_code" autocomplete="off"></label>
+    </div>
+    <label>County / state (optional)<input type="text" name="state" autocomplete="off"></label>
+    <label>Note for yourself (optional)<input type="text" name="note" autocomplete="off" placeholder="e.g. Instagram order from @username"></label>
+    <button class="btn" type="submit">Add order</button>
+    <p class="form-status" aria-live="polite"></p>
+  </form>
+  <p style="margin-top:32px;font-size:.9rem"><a href="/admin/ship">Mark an order shipped →</a></p>
+</main>
+<script type="module">
+import { STORE } from "/assets/js/store-config.js?v=20261126b";
+const form = document.getElementById("order-form");
+const names = new Intl.DisplayNames(["en"], { type: "region" });
+const codes = ["IE", ...STORE.worldwideCountries.filter((c) => c !== "IE")];
+const opts = codes.map((c) => ({ c, n: names.of(c) || c })).sort((a, b) => a.n.localeCompare(b.n));
+const sel = document.getElementById("country");
+sel.innerHTML = `<option value="">Choose…</option>` + opts.map(({ c, n }) => `<option value="${c}">${n}</option>`).join("");
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const status = form.querySelector(".form-status");
+  const btn = form.querySelector("button");
+  const d = Object.fromEntries(new FormData(form).entries());
+  btn.disabled = true; status.className = "form-status"; status.textContent = "Adding…";
+  try {
+    const res = await fetch("/api/manual-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.error || "Something went wrong.");
+    status.className = "form-status ok"; status.textContent = out.message;
+    btn.textContent = "Added ✓";
+    // Clear the customer so the same order isn't added twice by accident.
+    for (const f of ["name", "phone", "email", "line1", "line2", "city", "postal_code", "state", "note", "amount"]) form[f].value = "";
+    sel.value = "";
+    setTimeout(() => { btn.disabled = false; btn.textContent = "Add another order"; }, 2500);
+  } catch (err) {
+    status.className = "form-status err"; status.textContent = err.message;
+    btn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
