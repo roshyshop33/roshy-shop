@@ -31,6 +31,20 @@
     <button class="btn" type="submit">Send tracking 发送物流信息</button>
     <p class="form-status" aria-live="polite"></p>
   </form>
+  <section id="link-tool" style="margin-top:48px;border-top:1px solid var(--line);padding-top:32px">
+    <h2 style="font-size:1.5rem">Send your agent a tracking button</h2>
+    <p style="color:var(--muted)">For an older order whose email has no button. Your agent opens the link, pastes the tracking number and taps Send, with no password.</p>
+    <form class="form" id="link-form" style="margin:16px 0 0">
+      <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
+      <label>Order number<input type="text" name="ref" required placeholder="RS-261029-K7QM" autocapitalize="characters" spellcheck="false"></label>
+      <button class="btn btn-outline" type="submit">Make link</button>
+      <p class="form-status" aria-live="polite"></p>
+      <div id="link-out" style="display:none;gap:10px">
+        <input type="text" readonly id="link-text">
+        <button class="btn" type="button" id="link-copy">Copy link</button>
+      </div>
+    </form>
+  </section>
   <p style="margin-top:32px;font-size:.9rem"><a href="/admin/order">Add an order paid outside the website →</a></p>
 </main>
 <script>
@@ -86,6 +100,28 @@ form.addEventListener("submit", async (e) => {
     status.className = "form-status err"; status.textContent = err.message;
     btn.disabled = false;
   }
+});
+
+const lf = document.getElementById("link-form");
+if (fromLink) document.getElementById("link-tool").style.display = "none";
+lf.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const status = lf.querySelector(".form-status");
+  const out = document.getElementById("link-out");
+  status.className = "form-status"; status.textContent = "…"; out.style.display = "none";
+  try {
+    const res = await fetch("/api/ship-link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: lf.password.value, ref: lf.ref.value }) });
+    const r = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(r.error || "Error");
+    document.getElementById("link-text").value = r.link;
+    status.className = "form-status ok"; status.textContent = "Send this link to your agent (e.g. on WhatsApp):";
+    out.style.display = "grid";
+  } catch (err) { status.className = "form-status err"; status.textContent = err.message; }
+});
+document.getElementById("link-copy").addEventListener("click", async (e) => {
+  const t = document.getElementById("link-text");
+  try { await navigator.clipboard.writeText(t.value); } catch { t.select(); document.execCommand("copy"); }
+  e.target.textContent = "Copied ✓";
 });
 </script>
 </body>
