@@ -5,7 +5,7 @@
 import { stripe, json, newOrderRef, timingSafeEqual } from "../../lib/stripe.js";
 import { sendEmail, splitEmails } from "../../lib/email.js";
 import { encodeItems, decodeItems, agentEmail, ownerEmail, shipLink } from "../../lib/orders.js";
-import { STORE, normalizeRegion, findProduct, toCents } from "../../public/assets/js/store-config.js";
+import { STORE, normalizeRegion, findProduct, toCents, shipsFromIreland } from "../../public/assets/js/store-config.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PAID_VIA = ["PayPal", "Revolut", "Bank transfer", "Cash", "Other"];
@@ -67,7 +67,7 @@ export async function onRequestPost({ request, env }) {
     subtotal: amountCents, shippingCost: 0, discount: 0, total: amountCents,
     email, phone, name, address, registeredPost: false, manual: true, paidVia,
   };
-  const fromIreland = region === "IE";
+  const fromIreland = shipsFromIreland(region);
   const agents = splitEmails(env.AGENT_EMAIL);
   const owner = splitEmails(env.OWNER_EMAIL);
   const sent = [];

@@ -93,6 +93,7 @@ function hydratePrices() {
   $$("[data-free-world]").forEach((el) => (el.textContent = formatMoney(STORE.shipping.WORLD.freeOver).replace(".00", "")));
   $$("[data-fee-ie]").forEach((el) => (el.textContent = formatMoney(STORE.shipping.IE.fee)));
   $$("[data-fee-world]").forEach((el) => (el.textContent = formatMoney(STORE.shipping.WORLD.fee)));
+  $$("[data-registered-ie]").forEach((el) => (el.hidden = registeredFor(STORE.shipping.IE.freeOver, "IE") === null));
   $$("[data-free-europe]").forEach((el) => (el.textContent = formatMoney(STORE.shipping.EUROPE.freeOver).replace(".00", "")));
   $$("[data-fee-europe]").forEach((el) => (el.textContent = formatMoney(STORE.shipping.EUROPE.fee)));
 }

@@ -22,7 +22,11 @@ export const STORE = {
   shipping: {
     IE: {
       label: "Ireland",
-      checkoutName: "Standard post (Ireland)",
+      // Who sends Irish orders: "agent" (from the agent abroad, like other
+      // countries) or "ireland" (you post them yourself, with An Post).
+      // "agent" also hides the registered post option at checkout.
+      shipsFrom: "agent",
+      checkoutName: "Standard delivery (Ireland)",
       fee: 3.5,
       freeOver: 30,
       // Optional upgrade offered at checkout: costs the standard fee plus
@@ -161,9 +165,14 @@ export function shippingFor(subtotal, region) {
   return subtotal >= rule.freeOver ? 0 : rule.fee;
 }
 
+// True when orders to this zone are posted by you from Ireland, not by the agent.
+export function shipsFromIreland(region) {
+  return normalizeRegion(region) === "IE" && STORE.shipping.IE.shipsFrom === "ireland";
+}
+
 // Returns the registered post fee (in euro), or null if the zone doesn't offer it.
 export function registeredFor(subtotal, region) {
   const rule = STORE.shipping[normalizeRegion(region)];
-  if (!rule.registered || subtotal <= 0) return null;
+  if (!rule.registered || rule.shipsFrom === "agent" || subtotal <= 0) return null;
   return shippingFor(subtotal, region) + rule.registered.extra;
 }
